@@ -1,7 +1,7 @@
 import { cpSync, existsSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { root } from './config.ts'
-import { getSetting, logActivity, setSetting } from './db.ts'
+import { getSetting, setSetting } from './db.ts'
 import { packageJobRunning } from './packages.ts'
 import { lines, readText, reason, run } from './sys.ts'
 
@@ -94,7 +94,6 @@ export async function applyUpdate(): Promise<{ ok: boolean; message: string }> {
   const failed = async (message: string) => {
     await git(['reset', '--hard', before])
     rmSync(next, { recursive: true, force: true })
-    logActivity({ area: 'update', action: 'Update failed', detail: message, ok: false })
     installing = false
     return { ok: false, message }
   }
@@ -134,9 +133,6 @@ export async function applyUpdate(): Promise<{ ok: boolean; message: string }> {
     if (existsSync(live)) renameSync(live, old)
     renameSync(next, live)
     rmSync(old, { recursive: true, force: true })
-
-    const newVersion = version(readText(join(root, 'package.json')))
-    logActivity({ area: 'update', action: 'Updated', target: `${currentVersion} → ${newVersion}` })
 
     // The service manager starts the new version as soon as this one exits.
     setTimeout(() => process.exit(0), 1_000)

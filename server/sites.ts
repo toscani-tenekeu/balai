@@ -24,8 +24,6 @@ export interface WebProxy {
   port: number
 }
 
-let proxyList: WebProxy[] = []
-
 /** Releases of a site deployed side by side, with a link pointing at the one that is live. */
 export interface ReleaseSet {
   site: string
@@ -246,13 +244,6 @@ export async function webRoots(): Promise<WebRoot[]> {
   if (cached && Date.now() - cached.at < 60_000) return cached.roots
   const proxies: WebProxy[] = []
   const all = [...(await nginxRoots(proxies)), ...apacheRoots(), ...caddyRoots()]
-  const seenProxy = new Set<string>()
-  proxyList = proxies.filter((proxy) => {
-    const key = `${proxy.site}|${proxy.port}`
-    if (seenProxy.has(key)) return false
-    seenProxy.add(key)
-    return true
-  })
   const seen = new Set<string>()
   const roots = all.filter((root) => {
     const key = `${root.site}|${root.dir}|${root.mount}`
@@ -262,12 +253,6 @@ export async function webRoots(): Promise<WebRoot[]> {
   })
   cached = { at: Date.now(), roots }
   return roots
-}
-
-/** Site addresses handed to local programs, by port. Read with the web roots. */
-export async function webProxies(): Promise<WebProxy[]> {
-  await webRoots()
-  return proxyList
 }
 
 /** The web root that serves a file, preferring the most specific one. */

@@ -42,30 +42,6 @@ export interface Sample {
   load: number
 }
 
-export interface ProcessInfo {
-  pid: number
-  ppid: number
-  user: string
-  cpu: number
-  memory: number
-  rss: number
-  state: string
-  elapsed: number
-  name: string
-  command: string
-  unit: string | null
-  session: boolean
-}
-
-export interface ServiceInfo {
-  name: string
-  description: string
-  load: string
-  active: string
-  sub: string
-  enabled: string
-}
-
 export interface CleanupItem {
   id: string
   title: string
@@ -86,13 +62,6 @@ export interface CleanupResult {
   results: { id: string; title: string; ok: boolean; message: string | null; freed: number; released?: number }[]
 }
 
-export interface DiskUsage {
-  path: string
-  parent: string | null
-  total: number
-  entries: { path: string; name: string; size: number; directory: boolean; locked: boolean }[]
-}
-
 export interface PackageState {
   upgrades: { name: string; current: string; next: string; security: boolean }[]
   rebootRequired: boolean
@@ -104,27 +73,6 @@ export interface PackageState {
   canUpgradeOne: boolean
   canPurge: boolean
   tracksSecurity: boolean
-}
-
-export interface Listener {
-  protocol: string
-  address: string
-  port: number
-  process: string
-  pid: number | null
-  unit: string | null
-  public: boolean
-}
-
-export interface ActivityRow {
-  id: number
-  at: number
-  area: string
-  action: string
-  target: string
-  detail: string
-  ok: number
-  freed: number
 }
 
 export interface UpdateState {
@@ -297,51 +245,8 @@ export interface UpdatePlan {
   risky: number
 }
 
-export interface Hint {
-  role: 'system' | 'site' | 'app' | 'unneeded' | 'unused'
-  label: string
-  detail: string
-}
-
 export interface Risk {
   level: 'safe' | 'caution' | 'blocked'
   reasons: string[]
 }
 
-export type AppGroup = 'user' | 'default' | 'system'
-
-export interface AppSummary {
-  id: string
-  name: string
-  kind: 'package' | 'service' | 'container' | 'snap'
-  group: AppGroup
-  summary: string
-  size: number | null
-  running: boolean | null
-  packages: string[]
-  units: string[]
-  ports: number[]
-  sites: string[]
-  updates: number
-  library: boolean
-}
-
-export interface AppDetail extends AppSummary {
-  verdict: { level: 'needed' | 'blocked' | 'caution' | 'safe'; title: string; reasons: string[]; steps: string[] }
-  packageList: { name: string; version: string; size: number; summary: string; manual: boolean; system: boolean }[]
-  removes: string[]
-  freed: number | null
-  neededBy: { name: string; app: string | null }[]
-  unitList: {
-    name: string; description: string; active: string; enabled: string; memory: number | null; since: number | null
-    user: string; command: string; directory: string
-  }[]
-  listeners: Listener[]
-  siteList: { name: string; url: string; how: string }[]
-  folders: { path: string; role: 'program' | 'settings' | 'data' | 'logs' | 'cache'; size: number | null }[]
-  upgrades: { name: string; current: string; next: string; security: boolean }[]
-  held: string[]
-  git: { remote: string; branch: string; commit: string; date: number | null } | null
-  timers: { name: string; next: number | null; last: number | null; result: string }[]
-  container: { image: string; state: string; created: number | null; restart: string; mounts: string[]; project: string | null } | null
-}

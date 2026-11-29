@@ -19,17 +19,7 @@ db.exec(`
     expires_at INTEGER NOT NULL
   );
 
-  CREATE TABLE IF NOT EXISTS activity (
-    id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    at      INTEGER NOT NULL,
-    area    TEXT NOT NULL,
-    action  TEXT NOT NULL,
-    target  TEXT NOT NULL DEFAULT '',
-    detail  TEXT NOT NULL DEFAULT '',
-    ok      INTEGER NOT NULL DEFAULT 1,
-    freed   INTEGER NOT NULL DEFAULT 0
-  );
-  CREATE INDEX IF NOT EXISTS activity_at ON activity (at DESC);
+  DROP TABLE IF EXISTS activity;
 
   CREATE TABLE IF NOT EXISTS samples (
     at    INTEGER PRIMARY KEY,
@@ -57,34 +47,8 @@ export function deleteSetting(key: string) {
   db.query('DELETE FROM settings WHERE key = ?').run(key)
 }
 
-export interface ActivityEntry {
-  area: 'cleanup' | 'process' | 'service' | 'packages' | 'files' | 'account' | 'update'
-  action: string
-  target?: string
-  detail?: string
-  ok?: boolean
-  freed?: number
-}
-
-const logStmt = db.query(
-  'INSERT INTO activity (at, area, action, target, detail, ok, freed) VALUES (?, ?, ?, ?, ?, ?, ?)',
-)
-
-export function logActivity(entry: ActivityEntry) {
-  logStmt.run(
-    Date.now(),
-    entry.area,
-    entry.action,
-    entry.target ?? '',
-    (entry.detail ?? '').slice(0, 2000),
-    entry.ok === false ? 0 : 1,
-    Math.max(0, Math.round(entry.freed ?? 0)),
-  )
-}
-
 export function prune() {
   const day = 86_400_000
   db.query('DELETE FROM samples WHERE at < ?').run(Date.now() - config.keepSamplesDays * day)
-  db.query('DELETE FROM activity WHERE at < ?').run(Date.now() - config.keepActivityDays * day)
   db.query('DELETE FROM sessions WHERE expires_at < ?').run(Date.now())
 }

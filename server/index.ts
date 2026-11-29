@@ -7,20 +7,13 @@ import {
 } from './auth.ts'
 import { cleanupSchedule, listCleanup, setCleanupSchedule, startCleanup, startScheduledCleanup } from './cleanup.ts'
 import { config } from './config.ts'
-import { db, logActivity } from './db.ts'
-import { usage } from './disk.ts'
-import { deleteFiles, imagePreview, startDeleteFolder, startSearch, startUsageCheck } from './files.ts'
-import { appDetail, containerAction, listApps } from './apps.ts'
+import { deleteFiles, imagePreview, startSearch, startUsageCheck } from './files.ts'
 import { health } from './health.ts'
-import { serviceHints } from './hints.ts'
 import { Cancelled, cancelJob, clearFinished, getJob, listJobs, scope } from './jobs.ts'
 import { history, overview, startSampling } from './metrics.ts'
 import {
   installedPackages, packageJob, packageState, refreshIndex, removalPlan, removePackage, updatePlan, upgradePackages,
 } from './packages.ts'
-import { listListeners } from './ports.ts'
-import { listProcesses, signalProcess } from './processes.ts'
-import { listServices, serviceAction, serviceLogs } from './services.ts'
 import { applyUpdate, checkForUpdate, setAutoUpdate, startUpdateChecks, updateState } from './update.ts'
 
 if (process.platform !== 'linux') {
@@ -98,7 +91,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
     }
     if (!validPassword(data.password)) return fail('Use a password of at least 10 characters.')
     await setPassword(data.password)
-    logActivity({ area: 'account', action: 'Setup completed' })
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, createSession()) })
   }
 
@@ -127,7 +119,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
     }
     if (!validPassword(data.password)) return fail('Use a password of at least 10 characters.')
     await setPassword(data.password)
-    logActivity({ area: 'account', action: 'Password changed' })
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(req, createSession()) })
   }
 
@@ -139,27 +130,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
     return json(history(hours))
   }
 
-  if (route === 'GET /processes') return json(await listProcesses())
-
-  const signal = path.match(/^\/processes\/(\d+)\/(stop|kill)$/)
-  if (req.method === 'POST' && signal) {
-    const result = signalProcess(Number(signal[1]), signal[2]!)
-    return json(result, result.ok ? 200 : 400)
-  }
-
-  if (route === 'GET /services') return json(await listServices())
-  if (route === 'GET /services/hints') return json(await serviceHints())
-
-  const service = path.match(/^\/services\/([^/]+)\/(\w+)$/)
-  if (service) {
-    const name = decodeURIComponent(service[1]!)
-    if (req.method === 'GET' && service[2] === 'logs') return json(await serviceLogs(name))
-    if (req.method === 'POST') {
-      const result = await serviceAction(name, service[2]!)
-      return json(result, result.ok ? 200 : 400)
-    }
-  }
-
   if (route === 'GET /cleanup') return json(await listCleanup())
 
   if (route === 'POST /cleanup') {
@@ -167,11 +137,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
     const ids = Array.isArray(data.ids) ? data.ids.filter((id): id is string => typeof id === 'string') : []
     const started = startCleanup(ids)
     return started.ok ? json({ ok: true, job: started.job }) : json({ ok: false, message: started.message, job: started.job }, 409)
-  }
-
-  if (route === 'GET /disk') {
-    const result = await usage(url.searchParams.get('path') ?? '/')
-    return result ? json(result) : fail('That folder cannot be read.', 404)
   }
 
   if (route === 'GET /packages') return json(await packageState(url.searchParams.has('fresh')))
@@ -244,22 +209,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
     return json(deleteFiles(data.paths))
   }
 
-  if (route === 'POST /files/delete-folder') {
-    const started = startDeleteFolder((await body(req)).path)
-    return started.ok ? json({ ok: true, job: started.job }) : fail(started.message)
-  }
-
-  if (route === 'GET /apps') return json(await listApps())
-  if (route === 'GET /apps/detail') {
-    const detail = await appDetail(url.searchParams.get('id') ?? '')
-    return detail ? json(detail) : fail('That app is no longer installed.', 404)
-  }
-  const container = path.match(/^\/apps\/containers\/([^/]+)\/(start|stop|restart)$/)
-  if (container && req.method === 'POST') {
-    const result = await containerAction(decodeURIComponent(container[1]!), container[2]!)
-    return json(result, result.ok ? 200 : 400)
-  }
-
   if (route === 'GET /jobs') return json(listJobs())
   if (route === 'POST /jobs/clear') {
     clearFinished()
@@ -290,16 +239,6 @@ async function api(req: Request, url: URL, address: string): Promise<Response> {
   if (route === 'POST /update/auto') {
     setAutoUpdate((await body(req)).enabled === true)
     return json(updateState())
-  }
-
-  if (route === 'GET /ports') return json(await listListeners())
-
-  if (route === 'GET /activity') {
-    const rows = db
-      .query('SELECT id, at, area, action, target, detail, ok, freed FROM activity ORDER BY id DESC LIMIT 300')
-      .all()
-    const total = db.query<{ freed: number | null }, []>('SELECT SUM(freed) AS freed FROM activity').get()
-    return json({ rows, freed: total?.freed ?? 0 })
   }
 
   return fail('Not found.', 404)
