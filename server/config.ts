@@ -13,7 +13,6 @@ export const config = {
   sessionDays: 7,
   sampleEverySeconds: 60,
   keepSamplesDays: 7,
-  keepActivityDays: 90,
 }
 
 mkdirSync(config.dataDir, { recursive: true, mode: 0o700 })

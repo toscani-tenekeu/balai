@@ -1,4 +1,4 @@
-import { getSetting, logActivity, setSetting } from './db.ts'
+import { getSetting, setSetting } from './db.ts'
 import { filesystems } from './metrics.ts'
 import { backend, type InstalledPackage, type Upgrade, type UpgradeSize } from './pm.ts'
 import { getJob, runningJob, startJob } from './jobs.ts'
@@ -51,7 +51,6 @@ export async function refreshIndex(): Promise<{ ok: boolean; message: string }> 
   if (!backend) return { ok: false, message: UNSUPPORTED }
   const result = await backend.refresh()
   const message = result.ok ? 'Package lists are up to date.' : reason(result, 'The package lists could not be refreshed.')
-  logActivity({ area: 'packages', action: 'Refreshed package lists', detail: result.ok ? '' : message, ok: result.ok })
   cache = null
   return { ok: result.ok, message }
 }
@@ -136,7 +135,6 @@ const PROGRESS = /^\(Reading database \.\.\. \d*%?$/
 function start(
   title: string,
   cmd: string[],
-  entry: { action: string; target?: string },
   estimate: number | null = null,
 ): { ok: boolean; message: string } {
   if (packageJobRunning()) return { ok: false, message: 'Another package operation is still running.' }
@@ -165,13 +163,6 @@ function start(
       cache = null
       planCache = null
       if (ok && estimate) learn(estimate / learned().factor, (Date.now() - handle.job.startedAt) / 1000)
-      logActivity({
-        area: 'packages',
-        action: ok ? entry.action : `${entry.action}: failed`,
-        target: entry.target,
-        detail: ok ? '' : handle.job.output.slice(-8).join('\n'),
-        ok,
-      })
       if (!ok) throw new Error(handle.job.output.at(-1) ?? `${title} failed.`)
       return { message: `${title}: done.` }
     },
@@ -186,8 +177,8 @@ export async function upgradePackages(name: string | null) {
   if (name !== null && !PACKAGE.test(name)) return { ok: false, message: 'Invalid package name.' }
   const plan = await updatePlan(name).catch(() => null)
   const estimate = plan?.ok ? plan.seconds : null
-  if (name === null) return start('Installing all updates', backend.upgradeCommand(null), { action: 'Installed all updates' }, estimate)
-  return start(`Updating ${name}`, backend.upgradeCommand(name), { action: 'Updated package', target: name }, estimate)
+  if (name === null) return start('Installing all updates', backend.upgradeCommand(null), estimate)
+  return start(`Updating ${name}`, backend.upgradeCommand(name), estimate)
 }
 
 export async function removePackage(name: string, purge: boolean) {
@@ -197,10 +188,7 @@ export async function removePackage(name: string, purge: boolean) {
     return { ok: false, message: `The system needs ${plan.blocked.slice(0, 3).join(', ')}. Nothing was removed.` }
   }
   const withSettings = purge && backend!.canPurge
-  return start(`Uninstalling ${name}`, backend!.removeCommand(name, withSettings), {
-    action: withSettings ? 'Uninstalled package and its settings' : 'Uninstalled package',
-    target: name,
-  })
+  return start(`Uninstalling ${name}`, backend!.removeCommand(name, withSettings))
 }
 
 // ---- Update plan --------------------------------------------------------------------

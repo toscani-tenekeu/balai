@@ -1,5 +1,3 @@
-import { logActivity } from './db.ts'
-import { originOf } from './hints.ts'
 import { lines, readText, run } from './sys.ts'
 
 export interface ProcessInfo {
@@ -13,10 +11,6 @@ export interface ProcessInfo {
   elapsed: number
   name: string
   command: string
-  /** The service it belongs to; null for processes started by hand or by the kernel. */
-  unit: string | null
-  /** Started from a login session (SSH, console) rather than by a service. */
-  session: boolean
 }
 
 export async function listProcesses(): Promise<ProcessInfo[]> {
@@ -42,30 +36,7 @@ export async function listProcesses(): Promise<ProcessInfo[]> {
       elapsed: Number(match[8]),
       name: readText(`/proc/${pid}/comm`).trim() || command.split(' ')[0]!,
       command,
-      ...originOf(pid),
     })
   }
   return list
-}
-
-const SIGNALS = { stop: 'SIGTERM', kill: 'SIGKILL' } as const
-
-export function signalProcess(pid: number, action: string): { ok: boolean; message: string } {
-  if (!(action in SIGNALS)) return { ok: false, message: 'Unknown action.' }
-  if (!Number.isInteger(pid) || pid <= 1) return { ok: false, message: 'This process cannot be stopped.' }
-  if (pid === process.pid) return { ok: false, message: 'This is the panel itself.' }
-
-  const name = readText(`/proc/${pid}/comm`).trim()
-  if (!name) return { ok: false, message: 'The process has already exited.' }
-
-  const signal = SIGNALS[action as keyof typeof SIGNALS]
-  try {
-    process.kill(pid, signal)
-    logActivity({ area: 'process', action: action === 'kill' ? 'Force stopped' : 'Stopped', target: `${name} (${pid})` })
-    return { ok: true, message: `${signal} sent to ${name}.` }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'The signal could not be sent.'
-    logActivity({ area: 'process', action: 'Stop failed', target: `${name} (${pid})`, detail: message, ok: false })
-    return { ok: false, message }
-  }
 }

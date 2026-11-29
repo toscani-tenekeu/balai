@@ -1,9 +1,8 @@
 import { lstatSync, realpathSync, statSync, unlinkSync } from 'node:fs'
-import { basename, dirname, normalize } from 'node:path'
+import { basename, normalize } from 'node:path'
 import { root } from './config.ts'
-import { logActivity } from './db.ts'
-import { type Job, startJob, step } from './jobs.ts'
-import { formatBytes, lines, readText, reason, run, spawn } from './sys.ts'
+import { type Job, startJob } from './jobs.ts'
+import { formatBytes, lines, readText, spawn } from './sys.ts'
 import { checkUsage, USAGE_STEPS } from './usage.ts'
 
 export interface FoundFile {
@@ -18,12 +17,6 @@ const SYSTEM = [
   '/boot', '/dev', '/proc', '/sys', '/run', '/etc', '/bin', '/sbin', '/lib', '/lib32', '/lib64', '/libx32',
   '/usr', '/snap', '/var/lib/dpkg', '/var/lib/apt', '/var/lib/systemd', '/var/lib/docker',
   '/var/lib/containerd', '/var/lib/snapd', '/var/lib/lxc', '/var/lib/lxd', '/var/lib/incus',
-]
-
-/** Folders that can be emptied piece by piece but never removed as a whole. */
-const KEEP = [
-  '/home', '/root', '/var', '/opt', '/srv', '/tmp', '/mnt', '/media', '/usr/local', '/lost+found',
-  '/var/log', '/var/lib', '/var/cache', '/var/tmp', '/var/spool', '/var/www', '/var/backups', '/var/mail',
 ]
 
 /** Never walked by a search: virtual filesystems and container storage. */
@@ -45,14 +38,6 @@ export function isSystemPath(path: string): boolean {
   if (within(path, root) || swapFiles().includes(path)) return true
   if (within(path, '/usr/local') && path !== '/usr/local') return false
   return SYSTEM.some((dir) => within(path, dir))
-}
-
-/** True for folders the panel refuses to delete. */
-export function isKeptFolder(path: string): boolean {
-  if (isSystemPath(path)) return true
-  if (path.split('/').length <= 2) return true
-  if (KEEP.includes(path) || ['/home', '/var'].includes(dirname(path))) return true
-  return [...SYSTEM, ...KEEP, root].some((dir) => within(dir, path))
 }
 
 function clean(path: unknown): string | null {
@@ -240,71 +225,6 @@ export function deleteFiles(input: unknown[]) {
     }
   }
 
-  if (deleted.length) {
-    logActivity({
-      area: 'files',
-      action: deleted.length === 1 ? 'Deleted file' : `Deleted ${deleted.length} files`,
-      target: deleted.length === 1 ? deleted[0] : dirname(deleted[0]!),
-      detail: deleted.length === 1 ? '' : deleted.join('\n'),
-      freed,
-    })
-  }
   return { ok: failed.length === 0, deleted: deleted.length, freed, failed: failed.slice(0, 50) }
 }
 
-function isMountPoint(path: string): boolean {
-  try {
-    return lstatSync(path).dev !== lstatSync(dirname(path)).dev
-  } catch {
-    return false
-  }
-}
-
-/** Deletes a folder as a task: measuring and removing a large tree takes time, and both can be stopped. */
-export function startDeleteFolder(input: unknown): { ok: true; job: Job } | { ok: false; message: string } {
-  const path = clean(input)
-  if (!path) return { ok: false, message: 'Invalid path.' }
-  try {
-    if (!lstatSync(path).isDirectory()) return { ok: false, message: 'Not a folder.' }
-  } catch {
-    return { ok: false, message: 'That folder does not exist.' }
-  }
-  if (isKeptFolder(path)) return { ok: false, message: 'The system needs this folder. It was left in place.' }
-  if (isMountPoint(path)) return { ok: false, message: 'This folder is a mounted disk. Unmount it first.' }
-
-  const job = startJob(
-    {
-      kind: 'delete',
-      title: `Deleting ${path}`,
-      link: '/disk',
-      steps: [
-        { title: 'Measuring the folder', state: 'waiting', detail: null },
-        { title: 'Deleting', state: 'waiting', detail: null },
-      ],
-    },
-    async (handle) => {
-      const size = await step(handle, 0, async () => {
-        const measured = await run(['du', '-sxB1', '--', path], { timeout: 300_000 })
-        const bytes = Number(lines(measured.stdout).at(-1)?.split('\t')[0]) || 0
-        handle.job.steps[0]!.detail = formatBytes(bytes)
-        return bytes
-      })
-      await step(handle, 1, async () => {
-        const removed = await run(['rm', '-rf', '--one-file-system', '--', path], { timeout: 1_800_000 })
-        if (!removed.ok) throw new Error(reason(removed, 'The folder could not be deleted.'))
-        return removed
-      }).catch((error: unknown) => {
-        if (handle.cancelled) {
-          logActivity({ area: 'files', action: 'Delete cancelled', target: path, detail: 'Part of the folder may already be gone.', ok: false })
-          throw error
-        }
-        const message = error instanceof Error ? error.message : 'The folder could not be deleted.'
-        logActivity({ area: 'files', action: 'Delete failed', target: path, detail: message, ok: false })
-        throw error
-      })
-      logActivity({ area: 'files', action: 'Deleted folder', target: path, freed: size })
-      return { message: `Deleted ${path}, ${formatBytes(size)} freed.`, result: { freed: size } }
-    },
-  )
-  return { ok: true, job }
-}

@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { getSetting, logActivity, setSetting } from './db.ts'
+import { getSetting, setSetting } from './db.ts'
 import { CONTAINER_AGE_DAYS, sortLeftovers, stoppedContainers, type Kept, type Selection } from './guards.ts'
 import { Cancelled, runningJob, startJob, step } from './jobs.ts'
 import { releaseSets, webRoots } from './sites.ts'
@@ -587,14 +587,6 @@ export function startCleanup(ids: string[], automatic = false) {
         const released = task.kind === 'memory' && before.bytes !== null && after.bytes !== null ? Math.max(0, before.bytes - after.bytes) : 0
         if (outcome.ok) item.detail = task.kind === 'disk' ? `${formatBytes(freed)} freed` : `${formatBytes(released)} of memory released`
         handle.job.done = index + 1
-        logActivity({
-          area: 'cleanup',
-          action: outcome.ok ? (automatic ? 'Cleaned automatically' : 'Cleaned') : 'Cleanup failed',
-          target: task.title,
-          detail: outcome.message ?? '',
-          ok: outcome.ok,
-          freed,
-        })
         if (!outcome.ok) handle.job.errors.push(`${task.title}: ${outcome.message ?? 'failed'}`)
         results.push({ id: task.id, title: task.title, ok: outcome.ok, message: outcome.message ?? null, freed, released })
       }

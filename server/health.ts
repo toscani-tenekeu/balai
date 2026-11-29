@@ -37,7 +37,7 @@ async function diskChecks(): Promise<Check[]> {
         title: `File count on ${fs.mount}`,
         status: fs.inodesPercent >= 95 ? 'critical' : 'warning',
         detail: `${fs.inodesPercent}% of inodes used. Too many small files, even with space left.`,
-        link: '/disk',
+        link: '/cleanup',
       })
     }
   }
@@ -53,7 +53,7 @@ function memoryChecks(): Check[] {
       title: 'Memory',
       status: free < 5 ? 'critical' : free < 10 ? 'warning' : 'ok',
       detail: `${gib(mem.available)} of ${gib(mem.total)} available`,
-      link: '/processes',
+      link: null,
     },
   ]
   if (mem.swapTotal > 0) {
@@ -62,7 +62,7 @@ function memoryChecks(): Check[] {
       title: 'Swap',
       status: mem.swapPercent >= 80 ? 'critical' : mem.swapPercent >= 50 ? 'warning' : 'ok',
       detail: `${Math.round(mem.swapPercent)}% in use`,
-      link: '/processes',
+      link: null,
     })
   }
   return checks
@@ -76,7 +76,7 @@ function loadCheck(): Check {
     title: 'System load',
     status: five > cores * 2 ? 'critical' : five > cores ? 'warning' : 'ok',
     detail: `${five.toFixed(2)} over 5 minutes on ${plural(cores, 'core')}`,
-    link: '/processes',
+    link: null,
   }
 }
 
@@ -87,7 +87,7 @@ async function serviceCheck(): Promise<Check> {
     title: 'Services',
     status: failed.length ? 'critical' : 'ok',
     detail: failed.length ? `Failed: ${failed.slice(0, 4).join(', ')}${failed.length > 4 ? '…' : ''}` : 'No failed units',
-    link: '/services',
+    link: null,
   }
 }
 
@@ -98,7 +98,7 @@ async function zombieCheck(): Promise<Check> {
     title: 'Zombie processes',
     status: zombies.length >= 10 ? 'warning' : 'ok',
     detail: zombies.length ? `${plural(zombies.length, 'zombie')} waiting to be reaped` : 'None',
-    link: '/processes',
+    link: null,
   }
 }
 
@@ -139,7 +139,7 @@ async function oomCheck(): Promise<Check | null> {
     title: 'Out-of-memory kills',
     status: kills ? 'warning' : 'ok',
     detail: kills ? `${plural(kills, 'kill')} by the kernel in the last 24 hours` : 'None in the last 24 hours',
-    link: '/processes',
+    link: null,
   }
 }
 
@@ -199,7 +199,7 @@ function heldSpaceCheck(): Check | null {
     title: 'Space held by deleted files',
     status: total >= 2 * 1024 ** 3 ? 'critical' : 'warning',
     detail: `${gib(total)} belongs to files that were deleted while still open, mostly by ${program}. Restarting that program frees it.`,
-    link: '/services',
+    link: null,
   }
 }
 

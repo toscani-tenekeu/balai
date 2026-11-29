@@ -4,14 +4,10 @@ import { BrushCleaningIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon } from '
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TasksMenu from '@/components/tasks/TasksMenu.vue'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
-import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader,
-  SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem,
-  SidebarProvider, SidebarRail, SidebarTrigger,
-} from '@/components/ui/sidebar'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { loadUpdateState, signedIn, updateAvailable } from '@/composables/useSession'
 import { sectionOf, sections } from '@/lib/sections'
 import { post } from '@/lib/api'
@@ -20,10 +16,13 @@ const route = useRoute()
 const router = useRouter()
 const mode = useColorMode()
 
-// The open section's pages are tabs under the header, so related tools are one click apart.
 const section = computed(() => sectionOf(route.path))
 const goTo = (path: string | number) => {
   if (path !== route.path) void router.push(String(path))
+}
+const openSection = (id: string | number) => {
+  const target = sections.find((s) => s.id === id)
+  if (target && target.id !== section.value?.id) void router.push(target.tabs[0]!.to)
 }
 
 async function signOut() {
@@ -36,71 +35,27 @@ onMounted(loadUpdateState)
 </script>
 
 <template>
-  <SidebarProvider>
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" as-child>
-              <RouterLink to="/">
-                <div class="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
-                  <BrushCleaningIcon class="size-4" />
-                </div>
-                <div class="grid flex-1 text-left leading-tight">
-                  <span class="truncate font-semibold">Balai</span>
-                  <span class="text-muted-foreground truncate text-xs">Server care</span>
-                </div>
-              </RouterLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
+  <div class="flex min-h-svh flex-col">
+    <header class="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-20 border-b backdrop-blur">
+      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 md:px-6">
+        <RouterLink to="/" class="flex shrink-0 items-center gap-2">
+          <div class="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
+            <BrushCleaningIcon class="size-4" />
+          </div>
+          <span class="hidden font-semibold sm:inline">Balai</span>
+        </RouterLink>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in sections" :key="item.id">
-                <SidebarMenuButton as-child :is-active="section?.id === item.id" :tooltip="item.label">
-                  <RouterLink :to="item.tabs[0]!.to">
-                    <component :is="item.icon" />
-                    <span>{{ item.label }}</span>
-                  </RouterLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+        <Tabs :model-value="section?.id ?? ''" class="min-w-0" @update:model-value="openSection">
+          <TabsList class="max-w-full overflow-x-auto">
+            <TabsTrigger v-for="item in sections" :key="item.id" :value="item.id" class="px-3">
+              <component :is="item.icon" />
+              <span class="hidden sm:inline">{{ item.label }}</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton as-child :is-active="route.path === '/settings'" tooltip="Settings">
-              <RouterLink to="/settings">
-                <SettingsIcon />
-                <span>Settings</span>
-              </RouterLink>
-            </SidebarMenuButton>
-            <SidebarMenuBadge v-if="updateAvailable">Update</SidebarMenuBadge>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Sign out" @click="signOut">
-              <LogOutIcon />
-              <span>Sign out</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
-      <SidebarRail />
-    </Sidebar>
-
-    <SidebarInset>
-      <header class="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger class="-ml-1" />
-        <Separator orientation="vertical" class="mr-2 h-4! self-center!" />
-        <h1 class="text-sm font-medium">{{ section?.label ?? route.name }}</h1>
         <div class="flex-1" />
+
         <TasksMenu />
         <Button
           variant="ghost"
@@ -111,18 +66,37 @@ onMounted(loadUpdateState)
           <SunIcon v-if="mode === 'dark'" />
           <MoonIcon v-else />
         </Button>
-      </header>
-      <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6">
-        <Tabs v-if="section && section.tabs.length > 1" :model-value="route.path" @update:model-value="goTo">
-          <TabsList class="max-w-full overflow-x-auto">
-            <TabsTrigger v-for="tab in section.tabs" :key="tab.to" :value="tab.to" class="px-3">
-              <component :is="tab.icon" />
-              {{ tab.label }}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <RouterView />
-      </main>
-    </SidebarInset>
-  </SidebarProvider>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button :variant="route.path === '/settings' ? 'secondary' : 'ghost'" size="icon" class="relative" as-child>
+              <RouterLink to="/settings" aria-label="Settings">
+                <SettingsIcon />
+                <Badge v-if="updateAvailable" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px]">1</Badge>
+              </RouterLink>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{{ updateAvailable ? 'Settings · update available' : 'Settings' }}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <Button variant="ghost" size="icon" aria-label="Sign out" @click="signOut">
+              <LogOutIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Sign out</TooltipContent>
+        </Tooltip>
+      </div>
+    </header>
+
+    <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6">
+      <Tabs v-if="section && section.tabs.length > 1" :model-value="route.path" @update:model-value="goTo">
+        <TabsList variant="line">
+          <TabsTrigger v-for="tab in section.tabs" :key="tab.to" :value="tab.to" class="flex-none px-3">
+            {{ tab.label }}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <RouterView />
+    </main>
+  </div>
 </template>
