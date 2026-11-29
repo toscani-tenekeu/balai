@@ -45,56 +45,60 @@ onMounted(loadUpdateState)
 <template>
   <div class="flex min-h-svh flex-col">
     <header class="bg-background sticky top-0 z-20 border-b">
-      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-1 px-4 md:px-6">
-        <RouterLink to="/" class="mr-auto flex items-center gap-2.5">
+      <div class="mx-auto grid h-14 w-full max-w-6xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-4 md:grid-cols-[1fr_auto_1fr] md:px-6">
+        <RouterLink to="/" class="flex items-center gap-2.5 justify-self-start">
           <div class="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
             <BrushCleaningIcon class="size-4" />
           </div>
-          <div class="grid leading-tight">
+          <div class="hidden leading-tight sm:grid">
             <span class="text-sm font-semibold">Balai</span>
             <span class="text-muted-foreground text-xs">Server care</span>
           </div>
         </RouterLink>
 
-        <TasksMenu />
-        <Button
-          variant="ghost"
-          size="icon"
-          :aria-label="mode === 'dark' ? 'Use light theme' : 'Use dark theme'"
-          @click="mode = mode === 'dark' ? 'light' : 'dark'"
+        <Tabs
+          class="h-full min-w-0 justify-self-center overflow-x-auto"
+          :model-value="route.path === '/settings' ? 'settings' : (section?.id ?? '')"
+          @update:model-value="openSection"
         >
-          <SunIcon v-if="mode === 'dark'" />
-          <MoonIcon v-else />
-        </Button>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button variant="ghost" size="icon" aria-label="Sign out" @click="confirmingSignOut = true">
-              <LogOutIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Sign out</TooltipContent>
-        </Tooltip>
-      </div>
-
-      <div class="mx-auto w-full max-w-6xl px-4 md:px-6">
-        <Tabs :model-value="route.path === '/settings' ? 'settings' : (section?.id ?? '')" @update:model-value="openSection">
-          <TabsList variant="line" class="h-auto! w-full justify-start gap-6 p-0">
+          <TabsList variant="line" class="h-full! w-max justify-center gap-4 p-0 sm:gap-6">
             <TabsTrigger
               v-for="item in sections"
               :key="item.id"
               :value="item.id"
-              class="h-auto flex-none px-0 pt-1 pb-3 after:bottom-[-1px]!"
+              class="h-full flex-none px-0 after:bottom-0!"
             >
               <component :is="item.icon" />
               {{ item.label }}
             </TabsTrigger>
-            <TabsTrigger value="settings" class="ml-auto h-auto flex-none px-0 pt-1 pb-3 after:bottom-[-1px]!">
+            <TabsTrigger value="settings" class="h-full flex-none px-0 after:bottom-0!">
               <SettingsIcon />
               Settings
               <span v-if="updateAvailable" class="bg-primary size-1.5 rounded-full" aria-label="Update available" />
             </TabsTrigger>
           </TabsList>
         </Tabs>
+
+        <div class="flex items-center gap-1 justify-self-end">
+          <TasksMenu />
+          <Button
+            variant="ghost"
+            size="icon"
+            :aria-label="mode === 'dark' ? 'Use light theme' : 'Use dark theme'"
+            @click="mode = mode === 'dark' ? 'light' : 'dark'"
+          >
+            <SunIcon v-if="mode === 'dark'" />
+            <MoonIcon v-else />
+          </Button>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button variant="ghost" size="icon" aria-label="Sign out" @click="confirmingSignOut = true">
+                <LogOutIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Sign out</TooltipContent>
+          </Tooltip>
+        </div>
       </div>
     </header>
 
