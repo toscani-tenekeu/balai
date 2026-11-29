@@ -1,10 +1,6 @@
 import { readdirSync, readlinkSync, statSync } from 'node:fs'
-import os from 'node:os'
 import { filesystems, memory } from './metrics.ts'
-import { packageState } from './packages.ts'
-import { listProcesses } from './processes.ts'
-import { failedUnits } from './services.ts'
-import { has, lines, readText, run } from './sys.ts'
+import { readText } from './sys.ts'
 
 export type Status = 'ok' | 'warning' | 'critical'
 
@@ -18,7 +14,6 @@ export interface Check {
 }
 
 const gib = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 async function diskChecks(): Promise<Check[]> {
   const checks: Check[] = []
@@ -66,95 +61,6 @@ function memoryChecks(): Check[] {
     })
   }
   return checks
-}
-
-function loadCheck(): Check {
-  const cores = os.cpus().length || 1
-  const five = os.loadavg()[1] ?? 0
-  return {
-    id: 'load',
-    title: 'System load',
-    status: five > cores * 2 ? 'critical' : five > cores ? 'warning' : 'ok',
-    detail: `${five.toFixed(2)} over 5 minutes on ${plural(cores, 'core')}`,
-    link: null,
-  }
-}
-
-async function serviceCheck(): Promise<Check> {
-  const failed = await failedUnits()
-  return {
-    id: 'services',
-    title: 'Services',
-    status: failed.length ? 'critical' : 'ok',
-    detail: failed.length ? `Failed: ${failed.slice(0, 4).join(', ')}${failed.length > 4 ? '…' : ''}` : 'No failed units',
-    link: null,
-  }
-}
-
-async function zombieCheck(): Promise<Check> {
-  const zombies = (await listProcesses()).filter((proc) => proc.state.startsWith('Z'))
-  return {
-    id: 'zombies',
-    title: 'Zombie processes',
-    status: zombies.length >= 10 ? 'warning' : 'ok',
-    detail: zombies.length ? `${plural(zombies.length, 'zombie')} waiting to be reaped` : 'None',
-    link: null,
-  }
-}
-
-async function updateChecks(): Promise<Check[]> {
-  const state = await packageState()
-  if (!state.manager) return []
-  const security = state.upgrades.filter((upgrade) => upgrade.security).length
-  const total = state.upgrades.length
-  return [
-    {
-      id: 'updates',
-      title: 'Package updates',
-      status: security ? 'warning' : 'ok',
-      detail: total
-        ? `${plural(total, 'update')} available${security ? `, ${security} for security` : ''}`
-        : 'Everything is up to date',
-      link: '/packages',
-    },
-    {
-      id: 'reboot',
-      title: 'Restart',
-      status: state.rebootRequired ? 'warning' : 'ok',
-      detail: state.rebootRequired ? 'A restart is needed to finish installing updates' : 'Not needed',
-      link: '/packages',
-    },
-  ]
-}
-
-async function oomCheck(): Promise<Check | null> {
-  if (!has('journalctl')) return null
-  const result = await run(
-    ['journalctl', '-k', '--since', '-24h', '-g', 'Out of memory', '-q', '--no-pager', '-o', 'cat'],
-    { timeout: 20_000 },
-  )
-  const kills = lines(result.stdout).length
-  return {
-    id: 'oom',
-    title: 'Out-of-memory kills',
-    status: kills ? 'warning' : 'ok',
-    detail: kills ? `${plural(kills, 'kill')} by the kernel in the last 24 hours` : 'None in the last 24 hours',
-    link: null,
-  }
-}
-
-async function clockCheck(): Promise<Check | null> {
-  if (!has('timedatectl')) return null
-  const result = await run(['timedatectl', 'show', '-p', 'NTPSynchronized', '--value'])
-  const value = result.stdout.trim()
-  if (!result.ok || !value) return null
-  return {
-    id: 'clock',
-    title: 'Clock',
-    status: value === 'yes' ? 'ok' : 'warning',
-    detail: value === 'yes' ? 'Synchronised' : 'Not synchronised with a time server',
-    link: null,
-  }
 }
 
 /** Space that a deleted file keeps using until the program holding it open is restarted. */
@@ -209,12 +115,6 @@ export async function health() {
   const groups = await Promise.all([
     diskChecks(),
     memoryChecks(),
-    loadCheck(),
-    serviceCheck(),
-    zombieCheck(),
-    updateChecks(),
-    oomCheck(),
-    clockCheck(),
     heldSpaceCheck(),
   ])
   const checks = groups.flat().filter((check): check is Check => check !== null)
