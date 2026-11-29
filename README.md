@@ -29,7 +29,7 @@ Servers fill up without anyone noticing: package caches, old kernels, logs that 
 
 Balai does it from the browser. It shows what takes space and whether each file is still used, frees it safely, and keeps the packages up to date and tidy.
 
-Balai comes preinstalled on [KmerHosting](https://kmerhosting.com) LXC hosting.
+On [KmerHosting](https://kmerhosting.com) LXC hosting, Balai can be preinstalled when you set up your server.
 
 ## Features
 
