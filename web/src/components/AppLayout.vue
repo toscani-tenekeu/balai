@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { useColorMode } from '@vueuse/core'
 import { BrushCleaningIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon } from '@lucide/vue'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TasksMenu from '@/components/tasks/TasksMenu.vue'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -14,12 +18,17 @@ import { post } from '@/lib/api'
 const route = useRoute()
 const router = useRouter()
 const mode = useColorMode()
+const confirmingSignOut = ref(false)
 
 const section = computed(() => sectionOf(route.path))
 const goTo = (path: string | number) => {
   if (path !== route.path) void router.push(String(path))
 }
 const openSection = (id: string | number) => {
+  if (id === 'settings') {
+    if (route.path !== '/settings') void router.push('/settings')
+    return
+  }
   const target = sections.find((s) => s.id === id)
   if (target && target.id !== section.value?.id) void router.push(target.tabs[0]!.to)
 }
@@ -59,18 +68,7 @@ onMounted(loadUpdateState)
         </Button>
         <Tooltip>
           <TooltipTrigger as-child>
-            <Button :variant="route.path === '/settings' ? 'secondary' : 'ghost'" size="icon" class="relative" as-child>
-              <RouterLink to="/settings" aria-label="Settings">
-                <SettingsIcon />
-                <span v-if="updateAvailable" class="bg-primary absolute top-1.5 right-1.5 size-2 rounded-full" />
-              </RouterLink>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{{ updateAvailable ? 'Settings · update available' : 'Settings' }}</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger as-child>
-            <Button variant="ghost" size="icon" aria-label="Sign out" @click="signOut">
+            <Button variant="ghost" size="icon" aria-label="Sign out" @click="confirmingSignOut = true">
               <LogOutIcon />
             </Button>
           </TooltipTrigger>
@@ -79,8 +77,8 @@ onMounted(loadUpdateState)
       </div>
 
       <div class="mx-auto w-full max-w-6xl px-4 md:px-6">
-        <Tabs :model-value="section?.id ?? ''" @update:model-value="openSection">
-          <TabsList variant="line" class="h-auto! gap-6 p-0">
+        <Tabs :model-value="route.path === '/settings' ? 'settings' : (section?.id ?? '')" @update:model-value="openSection">
+          <TabsList variant="line" class="h-auto! w-full justify-start gap-6 p-0">
             <TabsTrigger
               v-for="item in sections"
               :key="item.id"
@@ -90,10 +88,28 @@ onMounted(loadUpdateState)
               <component :is="item.icon" />
               {{ item.label }}
             </TabsTrigger>
+            <TabsTrigger value="settings" class="ml-auto h-auto flex-none px-0 pt-1 pb-3 after:bottom-[-1px]!">
+              <SettingsIcon />
+              Settings
+              <span v-if="updateAvailable" class="bg-primary size-1.5 rounded-full" aria-label="Update available" />
+            </TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
     </header>
+
+    <AlertDialog v-model:open="confirmingSignOut">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Sign out?</AlertDialogTitle>
+          <AlertDialogDescription>You will need the admin password to sign in again.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction @click="signOut">Sign out</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6">
       <Tabs v-if="section && section.tabs.length > 1" :model-value="route.path" @update:model-value="goTo">
