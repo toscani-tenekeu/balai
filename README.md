@@ -29,7 +29,7 @@ Balai has three sections, in tabs along the top.
 
 | Section | What you get |
 | --- | --- |
-| **Overview** | CPU, memory, swap and disk at a glance, a usage chart for the last hour, day or week, and health checks: full disks, exhausted inodes, low memory, heavy swap, high load, failed services, zombie processes, pending security updates, a needed restart, out-of-memory kills and an unsynchronised clock. |
+| **Overview** | Memory, swap and every disk at a glance, a memory and disk chart for the last hour, day or week, and checks that matter for space and memory: full disks, too many files, low memory, heavy swap and space held by deleted files. |
 | **Packages** | Available updates with security updates marked, how much they download, how much space they take once installed, how long they should take on this server and how much free disk space is left afterwards. Each update is marked safe, to check first (major version, restarts a running service, needs a restart) or blocked (held, or would remove other packages), with the reasons. Install one or all of them, and uninstall packages you no longer use. |
 | **Storage** | **Files**: find files by extension, size or age anywhere, such as every `.zip` or everything over 250 MB, and see whether each one is used: live on a website (with its address, the pages that link to it and how often it was requested), in an old release, in a project and its git state, a copy of a live file, open in a program, or not used anywhere. **Cleanup**: the package cache, unused packages and old kernels, the journal, old logs, temporary files, crash reports, snap revisions, Docker leftovers, old website releases, developer caches and more, each showing what it frees, with an optional weekly run. |
 

@@ -21,7 +21,6 @@ const range = ref('24')
 const { data: samples, refresh: reloadSamples } = useResource<Sample[]>(() => `/history?hours=${range.value}`, 60_000)
 watch(range, reloadSamples)
 
-const root = computed(() => overview.value?.filesystems.find((fs) => fs.mount === '/') ?? overview.value?.filesystems[0])
 const problems = computed(() => health.value?.checks.filter((check) => check.status !== 'ok').length ?? 0)
 
 const summary = computed(() => {
@@ -44,18 +43,6 @@ const summary = computed(() => {
 
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <template v-if="overview">
-      <Card>
-        <CardHeader>
-          <CardDescription>CPU</CardDescription>
-          <CardTitle class="text-2xl tabular-nums">{{ percent(overview.cpu.percent) }}</CardTitle>
-        </CardHeader>
-        <CardContent class="flex flex-col gap-2">
-          <Progress :model-value="overview.cpu.percent" />
-          <p class="text-muted-foreground text-xs">
-            Load {{ overview.cpu.load.map((value) => value.toFixed(2)).join(' · ') }} on {{ overview.cpu.cores }} cores
-          </p>
-        </CardContent>
-      </Card>
       <Card>
         <CardHeader>
           <CardDescription>Memory</CardDescription>
@@ -85,14 +72,14 @@ const summary = computed(() => {
           </p>
         </CardContent>
       </Card>
-      <Card v-if="root">
+      <Card v-for="fs in overview.filesystems" :key="fs.mount">
         <CardHeader>
-          <CardDescription>Disk {{ root.mount }}</CardDescription>
-          <CardTitle class="text-2xl tabular-nums">{{ percent(root.percent) }}</CardTitle>
+          <CardDescription>Disk {{ fs.mount }}</CardDescription>
+          <CardTitle class="text-2xl tabular-nums">{{ percent(fs.percent) }}</CardTitle>
         </CardHeader>
         <CardContent class="flex flex-col gap-2">
-          <Progress :model-value="root.percent" />
-          <p class="text-muted-foreground text-xs">{{ bytes(root.available) }} free of {{ bytes(root.size) }}</p>
+          <Progress :model-value="fs.percent" />
+          <p class="text-muted-foreground text-xs">{{ bytes(fs.available) }} free of {{ bytes(fs.size) }}</p>
         </CardContent>
       </Card>
     </template>
@@ -134,7 +121,7 @@ const summary = computed(() => {
     <Card class="lg:col-span-3">
       <CardHeader>
         <CardTitle>Usage</CardTitle>
-        <CardDescription>CPU and memory over time</CardDescription>
+        <CardDescription>Memory and disk use over time</CardDescription>
         <CardAction>
           <Tabs v-model="range">
             <TabsList>

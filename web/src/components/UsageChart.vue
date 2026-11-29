@@ -11,8 +11,8 @@ import type { Sample } from '@/lib/types'
 const props = defineProps<{ samples: Sample[]; hours: number }>()
 
 const config = {
-  cpu: { label: 'CPU', color: 'var(--chart-4)' },
   mem: { label: 'Memory', color: 'var(--chart-2)' },
+  disk: { label: 'Disk', color: 'var(--chart-4)' },
 } satisfies ChartConfig
 
 const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
@@ -30,15 +30,15 @@ const tooltip = componentToString(config, ChartTooltipContent, {
     <VisXYContainer :data="samples" :y-domain="[0, 100]" :margin="{ left: 4, right: 12, top: 8 }">
       <VisLine
         :x="(d: Sample) => d.at"
-        :y="[(d: Sample) => d.cpu, (d: Sample) => d.mem]"
-        :color="[config.cpu.color, config.mem.color]"
+        :y="[(d: Sample) => d.mem, (d: Sample) => d.disk]"
+        :color="[config.mem.color, config.disk.color]"
         :curve-type="CurveType.Linear"
         :line-width="1.5"
       />
       <VisAxis type="x" :num-ticks="6" :tick-line="false" :domain-line="false" :grid-line="false" :tick-format="tick" />
       <VisAxis type="y" :num-ticks="4" :tick-line="false" :domain-line="false" :tick-format="(value: number) => `${value}%`" />
       <ChartTooltip />
-      <ChartCrosshair :template="tooltip" :color="[config.cpu.color, config.mem.color]" />
+      <ChartCrosshair :template="tooltip" :color="[config.mem.color, config.disk.color]" />
     </VisXYContainer>
     <ChartLegendContent />
   </ChartContainer>
