@@ -4,7 +4,6 @@ import { BrushCleaningIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon } from '
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TasksMenu from '@/components/tasks/TasksMenu.vue'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -36,25 +35,17 @@ onMounted(loadUpdateState)
 
 <template>
   <div class="flex min-h-svh flex-col">
-    <header class="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-20 border-b backdrop-blur">
-      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 md:px-6">
-        <RouterLink to="/" class="flex shrink-0 items-center gap-2">
+    <header class="bg-background sticky top-0 z-20 border-b">
+      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-1 px-4 md:px-6">
+        <RouterLink to="/" class="mr-auto flex items-center gap-2.5">
           <div class="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
             <BrushCleaningIcon class="size-4" />
           </div>
-          <span class="hidden font-semibold sm:inline">Balai</span>
+          <div class="grid leading-tight">
+            <span class="text-sm font-semibold">Balai</span>
+            <span class="text-muted-foreground text-xs">Server care</span>
+          </div>
         </RouterLink>
-
-        <Tabs :model-value="section?.id ?? ''" class="min-w-0" @update:model-value="openSection">
-          <TabsList class="max-w-full overflow-x-auto">
-            <TabsTrigger v-for="item in sections" :key="item.id" :value="item.id" class="px-3">
-              <component :is="item.icon" />
-              <span class="hidden sm:inline">{{ item.label }}</span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        <div class="flex-1" />
 
         <TasksMenu />
         <Button
@@ -71,7 +62,7 @@ onMounted(loadUpdateState)
             <Button :variant="route.path === '/settings' ? 'secondary' : 'ghost'" size="icon" class="relative" as-child>
               <RouterLink to="/settings" aria-label="Settings">
                 <SettingsIcon />
-                <Badge v-if="updateAvailable" class="absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px]">1</Badge>
+                <span v-if="updateAvailable" class="bg-primary absolute top-1.5 right-1.5 size-2 rounded-full" />
               </RouterLink>
             </Button>
           </TooltipTrigger>
@@ -86,12 +77,28 @@ onMounted(loadUpdateState)
           <TooltipContent>Sign out</TooltipContent>
         </Tooltip>
       </div>
+
+      <div class="mx-auto w-full max-w-6xl px-4 md:px-6">
+        <Tabs :model-value="section?.id ?? ''" @update:model-value="openSection">
+          <TabsList variant="line" class="h-auto! gap-6 p-0">
+            <TabsTrigger
+              v-for="item in sections"
+              :key="item.id"
+              :value="item.id"
+              class="h-auto flex-none px-0 pt-1 pb-3 after:bottom-[-1px]!"
+            >
+              <component :is="item.icon" />
+              {{ item.label }}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
     </header>
 
     <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6">
       <Tabs v-if="section && section.tabs.length > 1" :model-value="route.path" @update:model-value="goTo">
-        <TabsList variant="line">
-          <TabsTrigger v-for="tab in section.tabs" :key="tab.to" :value="tab.to" class="flex-none px-3">
+        <TabsList>
+          <TabsTrigger v-for="tab in section.tabs" :key="tab.to" :value="tab.to" class="px-4">
             {{ tab.label }}
           </TabsTrigger>
         </TabsList>
