@@ -175,4 +175,6 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 
 ## License
 
-[MIT](LICENSE) © 2026 Toscani Tenekeu
+Balai is free software under the [MIT License](LICENSE).
+
+© 2026 Toscani Tenekeu
