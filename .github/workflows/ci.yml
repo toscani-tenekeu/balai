@@ -1,16 +1,72 @@
 name: CI
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  build:
+    name: Build and test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      CC_x86_64_unknown_linux_musl: musl-gcc
+      CC_aarch64_unknown_linux_musl: musl-gcc
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run typecheck
-      - run: bun run build
-      - run: bash -n install.sh
+        with:
+          bun-version: 1.4.4
+      - name: Rust toolchain (musl)
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.arch }}-unknown-linux-musl
+          rustup default stable
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.arch }}
+      - name: Installer syntax
+        run: bash -n install.sh && bash -n scripts/build.sh
+      # Type check, build, and fail when the initial JS is over its gzipped budget.
+      - name: Web interface
+        run: cd web && bun install --frozen-lockfile && bun run build
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Unit tests
+        run: cargo test --locked
+      # Fails when the binary is over its size budget.
+      - name: Release build
+        run: ./scripts/build.sh ${{ matrix.arch }}
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          bin=dist/balai-${{ matrix.arch }}-linux
+          "$bin" version
+          export BALAI_DATA="$RUNNER_TEMP/data" BALAI_HOST=127.0.0.1 BALAI_PORT=7071
+          "$bin" serve > "$RUNNER_TEMP/serve.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:7071/api/session >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:7071/ | grep -q '<div id="app"'
+          curl -fsS http://127.0.0.1:7071/api/session | grep -q '"setupPending":true'
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balai-${{ matrix.arch }}-linux
+          path: dist/balai-${{ matrix.arch }}-linux*
+          retention-days: 7

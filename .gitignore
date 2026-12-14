@@ -1,7 +1,7 @@
+target/
 node_modules/
 data/
 web/dist/
-web/dist-next/
-web/dist-old/
+dist/
 *.log
 .DS_Store
