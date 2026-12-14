@@ -9,11 +9,12 @@
 A small web panel that shows what fills your server and removes it safely.<br>
 No agents, no accounts, no outside services.
 
-[![Version](https://img.shields.io/github/package-json/v/toscani-tenekeu/balai?style=flat-square&color=171717)](package.json)
+[![Release](https://img.shields.io/github/v/release/toscani-tenekeu/balai?style=flat-square&color=171717)](https://github.com/toscani-tenekeu/balai/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/toscani-tenekeu/balai/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/toscani-tenekeu/balai/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Linux](https://img.shields.io/badge/linux-14%20distributions-FCC624?style=flat-square&logo=linux&logoColor=black)](#requirements)
-[![Bun](https://img.shields.io/badge/built%20with-bun-000000?style=flat-square&logo=bun&logoColor=white)](https://bun.sh)
-[![Vue](https://img.shields.io/badge/vue-3-4FC08D?style=flat-square&logo=vuedotjs&logoColor=white)](web)
+[![Rust](https://img.shields.io/badge/built%20with-rust-000000?style=flat-square&logo=rust&logoColor=white)](src)
+[![SolidJS](https://img.shields.io/badge/solidjs-1-2C4F7C?style=flat-square&logo=solid&logoColor=white)](web)
 
 [Install](#install) · [Features](#features) · [Updating](#updating) · [Contributing](CONTRIBUTING.md) · [Report a bug](https://github.com/toscani-tenekeu/balai/issues/new/choose)
 
@@ -53,9 +54,8 @@ needs are shown but cannot be removed. Balai also updates itself from **Settings
 
 ## Requirements
 
-- A 64-bit Linux server (x86-64 or ARM64) with Linux 5.1 or newer
+- A 64-bit Linux server (x86-64 or ARM64)
 - Root access
-- About 1 GB of free memory while installing or updating, to build the interface
 - One of: Debian, Ubuntu, Linux Mint, RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Fedora, Oracle Linux, Amazon Linux 2023, openSUSE, Arch Linux, Manjaro or Alpine Linux
 
 Balai works with each system's own tools: apt, dnf or yum, zypper, pacman or apk
@@ -72,10 +72,13 @@ system:
 curl -fsSL https://raw.githubusercontent.com/toscani-tenekeu/balai/main/install.sh | sudo bash
 ```
 
-The script installs the few system tools Balai reads from and [Bun](https://bun.sh)
-with your distribution's package manager, downloads Balai to `/opt/balai`, builds
-the interface and starts it as a systemd service (OpenRC on Alpine). When it
-finishes it prints two things:
+Balai is a single program with the interface inside. The script downloads the
+binary for your processor from the [latest release](https://github.com/toscani-tenekeu/balai/releases/latest),
+checks its checksum and runs `balai install`, which installs the few system tools
+Balai reads from with your distribution's package manager, copies itself to
+`/usr/local/bin/balai` and starts it as a systemd service (OpenRC on Alpine).
+Nothing else is downloaded or built on the server. When it finishes it prints two
+things:
 
 ```
 Setup link:      http://203.0.113.10:7070/setup?token=…
@@ -85,19 +88,25 @@ Admin password:  …
 Open the setup link once to choose your own password. If you would rather keep
 the generated password, sign in with it; the link stops working either way.
 
-The same information is kept in `/opt/balai/data/first-run.txt` until setup is
-done.
+The same information is kept in `/var/lib/balai/first-run.txt` until setup is
+done. Running the script again updates or repairs an install and keeps its
+settings and data.
 
 ### Settings
 
 Pass these as environment variables to `install.sh`:
 
-| Variable     | Default      | Meaning                                         |
-| ------------ | ------------ | ----------------------------------------------- |
-| `BALAI_DIR`  | `/opt/balai` | Where Balai is installed                        |
-| `BALAI_HOST` | `0.0.0.0`    | Address to listen on                            |
-| `BALAI_PORT` | `7070`       | Port to listen on                               |
-| `BALAI_URL`  | none         | Public address, used to print the setup link    |
+| Variable              | Default          | Meaning                                       |
+| --------------------- | ---------------- | --------------------------------------------- |
+| `BALAI_HOST`          | `0.0.0.0`        | Address to listen on                          |
+| `BALAI_PORT`          | `7070`           | Port to listen on                             |
+| `BALAI_URL`           | none             | Public address, used to print the setup link  |
+| `BALAI_DATA`          | `/var/lib/balai` | Where the database lives                      |
+| `BALAI_VERSION`       | latest           | Install a given release, such as `v1.0.0`     |
+| `BALAI_SKIP_PACKAGES` | none             | Set to `1` to skip installing system tools    |
+
+An existing install keeps its own host, port, address and data folder unless you
+pass new ones.
 
 ## Using a domain name
 
@@ -128,17 +137,36 @@ Then get a certificate, for example with `sudo certbot --nginx -d balai.example.
 ## Updating
 
 Open **Settings** and choose **Check for updates**, then **Install update**. Balai
-downloads the new version, builds it next to the running one, swaps it in and
-restarts. If anything fails, it stays on the version it had.
+downloads the new release for your processor, checks its checksum, swaps it in and
+restarts. If anything fails, it stays on the version it had. Running `install.sh`
+again does the same from the command line.
 
 Turn on **Install updates automatically** to have this done every six hours.
+
+### Upgrading from 0.x
+
+Versions before 1.0 were a git checkout in `/opt/balai` run by Bun. Version 1.0 is
+one binary, so their built-in updater cannot move to it (it reports that the
+update could not be built and stays on the old version). Run the install script
+once more instead:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/toscani-tenekeu/balai/main/install.sh | sudo bash
+```
+
+It keeps the port, address and public URL of the old service, moves the database
+from `/opt/balai/data` to `/var/lib/balai` (passwords, sessions, settings and
+usage history are kept), points the service at `/usr/local/bin/balai` and
+restarts it. `/opt/balai` is then no longer used and can be removed, along with
+Bun if nothing else needs it. Updates from **Settings** work again from there.
 
 ## Day to day
 
 ```bash
 systemctl status balai            # is it running (rc-service balai status on Alpine)
 journalctl -u balai -f            # logs (/var/log/balai.log on Alpine)
-cd /opt/balai && bun run passwd   # reset a forgotten password
+sudo balai passwd                 # reset a forgotten password
+balai version                     # which version is installed
 ```
 
 ## Uninstall
@@ -146,28 +174,34 @@ cd /opt/balai && bun run passwd   # reset a forgotten password
 ```bash
 sudo systemctl disable --now balai
 sudo rm /etc/systemd/system/balai.service
-sudo rm -rf /opt/balai
+sudo rm -rf /usr/local/bin/balai /var/lib/balai
 ```
 
-On Alpine: `rc-update del balai && rc-service balai stop && rm /etc/init.d/balai`.
+On Alpine: `rc-update del balai && rc-service balai stop && rm /etc/init.d/balai`, then remove the same files.
 
 ## How it is built
 
-- **Server**: [Bun](https://bun.sh), with its built-in SQLite driver. No other runtime dependencies.
-- **Interface**: Vue 3 with [shadcn-vue](https://www.shadcn-vue.com) components and Tailwind CSS.
-- **Data**: one SQLite file in `data/`, holding the password hash, sessions, settings and usage readings (7 days).
+- **Server, installer and command line**: one [Rust](https://www.rust-lang.org) program (`src/`), built as a static musl binary for x86-64 and ARM64. SQLite is built in.
+- **Interface**: [SolidJS](https://www.solidjs.com) with plain CSS (`web/`), built with Vite and embedded in the binary, about 32 KB gzipped on first load.
+- **Data**: one SQLite file in `/var/lib/balai`, holding the password hash, sessions, settings and usage readings (7 days). The format is the same as in 0.x.
 
 System commands are always started with an explicit argument list and never
 through a shell.
 
 ### Development
 
+You need Rust (stable) and [Bun](https://bun.sh).
+
 ```bash
-bun install && (cd web && bun install)
-bun run build          # build the interface once
-bun run dev:server     # API on http://127.0.0.1:7070
-bun run dev:web        # interface with hot reload, proxying /api
+(cd web && bun install && bun run build)   # build the interface once (the binary embeds it)
+BALAI_DATA=./data cargo run -- serve       # API and interface on http://127.0.0.1:7070
+(cd web && bun run dev)                    # interface with hot reload, proxying /api
+cargo clippy --all-targets -- -D warnings && cargo test
+scripts/build.sh                           # release binary in dist/ (needs musl-tools)
 ```
+
+Every change merged to `main` that passes CI is released automatically with its
+binaries (see `.github/workflows/release.yml`).
 
 ## Contributing
 

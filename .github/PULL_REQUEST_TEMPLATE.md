@@ -4,4 +4,5 @@ Closes #
 
 **How it was tested**
 
-- [ ] `bun run build` passes
+- [ ] `cd web && bun run build` passes
+- [ ] `cargo clippy --all-targets -- -D warnings` and `cargo test` pass

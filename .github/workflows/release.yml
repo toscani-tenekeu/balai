@@ -1,0 +1,140 @@
+name: Release
+# When CI passes on main, publish a new version with its binaries.
+# - If Cargo.toml names a version with no tag yet (a manual bump), release that version.
+# - Otherwise, if anything other than docs changed since the last release, bump it: minor if
+#   a change adds something (its title starts with Add, New or feat), patch otherwise.
+# Each release carries balai-x86_64-linux and balai-aarch64-linux, their .sha256 and install.sh.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      sha: ${{ steps.bump.outputs.sha }}
+      skip: ${{ steps.next.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Work out the next version
+        id: next
+        run: |
+          set -euo pipefail
+          cur=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          last=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          range="${last:+$last..}HEAD"
+          if ! git rev-parse -q --verify "refs/tags/v$cur" >/dev/null; then
+            v="$cur"
+          elif [ -z "$(git log "$range" --format=%H -- . ':!*.md' ':!docs' ':!.github')" ]; then
+            echo "Nothing to release since $last"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          else
+            IFS=. read -r a b c <<< "$cur"
+            if git log "$range" --format=%s --no-merges | grep -qiE '^(add|new|feat)'; then b=$((b+1)); c=0; else c=$((c+1)); fi
+            v="$a.$b.$c"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # Notes: the "## X.Y.Z" section of CHANGELOG.md when there is one, else the change titles.
+          awk -v h="## $v" '$0 == h || index($0, h " ") == 1 { f = 1; next } /^## / { f = 0 } f' CHANGELOG.md 2>/dev/null \
+            | sed -e '/./,$!d' > notes.md || true
+          if [ ! -s notes.md ]; then
+            git log "$range" --format='- %s' --no-merges | grep -v -- '- Release v' | head -50 > notes.md || true
+          fi
+          [ -s notes.md ] || echo "- Maintenance release" > notes.md
+      - name: Bump the version
+        id: bump
+        if: steps.next.outputs.skip != '1'
+        run: |
+          set -euo pipefail
+          v=${{ steps.next.outputs.version }}
+          if ! grep -q "^version = \"$v\"$" Cargo.toml; then
+            sed -i "0,/^version = \".*\"$/s//version = \"$v\"/" Cargo.toml
+            awk -v v="$v" 'p && /^version = / { print "version = \"" v "\""; p = 0; next } { p = ($0 == "name = \"balai\"") } 1' Cargo.lock > Cargo.lock.new
+            mv Cargo.lock.new Cargo.lock
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Release v$v [skip ci]"
+            git push origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.next.outputs.skip != '1'
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.skip != '1'
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      CC_x86_64_unknown_linux_musl: musl-gcc
+      CC_aarch64_unknown_linux_musl: musl-gcc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Rust toolchain (musl)
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.arch }}-unknown-linux-musl
+          rustup default stable
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+      - name: Build
+        run: ./scripts/build.sh ${{ matrix.arch }}
+      - name: Check the version
+        run: |
+          set -euo pipefail
+          got="$(dist/balai-${{ matrix.arch }}-linux version | awk '{print $2}')"
+          [ "$got" = "${{ needs.plan.outputs.version }}" ] || { echo "the binary is $got, the release is ${{ needs.plan.outputs.version }}" >&2; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balai-${{ matrix.arch }}-linux
+          path: dist/balai-${{ matrix.arch }}-linux*
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=${{ needs.plan.outputs.version }}
+          ls -l dist
+          gh release create "v$v" --repo "$GITHUB_REPOSITORY" --target "${{ needs.plan.outputs.sha }}" \
+            --title "Balai $v" --notes-file dist/notes.md --latest \
+            dist/balai-x86_64-linux dist/balai-x86_64-linux.sha256 \
+            dist/balai-aarch64-linux dist/balai-aarch64-linux.sha256 install.sh
