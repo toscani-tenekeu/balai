@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, on, onMount, Show } from '
 import { createStore, reconcile } from 'solid-js/store'
 import { messageOf, post } from '../api'
 import { FileDetails } from '../components/FileDetails'
+import { FileIcon } from '../components/FileIcon'
 import { Alert, Badge, Button, Card, CardContent, CardFooter, CardHeader, Confirm, Empty, Progress, Skeleton, Spinner, Tabs } from '../components/ui'
 import { UseBadge } from '../components/UseBadge'
 import { bytes, dateTime } from '../format'
@@ -426,6 +427,7 @@ export default function Files() {
                             </td>
                             <td class="cell-max">
                               <span class="row">
+                                <FileIcon path={file.path} />
                                 <span class="truncate mono" title={file.path}>{file.path}</span>
                                 <Show when={file.locked}><Badge tone="idle">System</Badge></Show>
                               </span>

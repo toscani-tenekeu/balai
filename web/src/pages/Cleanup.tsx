@@ -1,4 +1,4 @@
-import { CircleCheck, CircleMinus, CircleX, RefreshCw, TriangleAlert } from 'lucide-solid'
+import { CircleCheck, CircleMinus, CircleX, HardDrive, MemoryStick, RefreshCw, TriangleAlert } from 'lucide-solid'
 import { createEffect, createMemo, createSignal, For, Match, on, Show, Switch } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { messageOf, post } from '../api'
@@ -191,6 +191,9 @@ export default function Cleanup() {
                       disabled={running()}
                       onChange={(e) => setSelected(item.id, e.currentTarget.checked)}
                     />
+                    <span class={`chip sm ${item.kind === 'memory' ? 't-violet' : 't-amber'}`} title={item.kind === 'memory' ? 'Frees memory' : 'Frees disk space'}>
+                      <Show when={item.kind === 'memory'} fallback={<HardDrive />}><MemoryStick /></Show>
+                    </span>
                     <div class="grow">
                       <label class="label" for={`clean-${item.id}`}>{item.title}</label>
                       <p class="hint">{item.description}</p>

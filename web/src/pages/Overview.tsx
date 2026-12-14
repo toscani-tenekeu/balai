@@ -1,11 +1,32 @@
 import { A } from '@solidjs/router'
-import { CircleCheck, CircleX, TriangleAlert } from 'lucide-solid'
-import { createEffect, createSignal, For, Match, on, Show, Switch } from 'solid-js'
+import { ArrowLeftRight, CircleCheck, CircleX, Cpu, HardDrive, MemoryStick, Server, TriangleAlert } from 'lucide-solid'
+import { createEffect, createSignal, For, Match, on, Show, Switch, type JSX } from 'solid-js'
 import { UsageChart } from '../components/UsageChart'
 import { Badge, Card, CardContent, CardHeader, Empty, LoadError, Progress, Skeleton, Skeletons, Tabs } from '../components/ui'
 import { bytes, duration, percent } from '../format'
 import { useResource } from '../resource'
 import type { Health, Overview as OverviewData, Sample } from '../types'
+
+/** Disks take these colours in turn, so each one is easy to tell apart. */
+const DISK_TINTS = ['t-amber', 't-teal', 't-orange', 't-green']
+
+/** The bar keeps the card's colour, and turns orange then red as it fills. */
+const barTint = (value: number, tint: string) => (value >= 90 ? 't-red' : value >= 80 ? 't-orange' : tint)
+
+/** One coloured card on the overview: an icon chip, a figure, a bar and a line of detail. */
+function Stat(props: { icon: JSX.Element; tint: string; label: string; value: string; bar: number; detail: string; title?: string }) {
+  return (
+    <Card class="stat">
+      <div class="stat-head" title={props.title}>
+        <span class={`chip ${props.tint}`}>{props.icon}</span>
+        <span class="muted truncate">{props.label}</span>
+        <span class="stat-value">{props.value}</span>
+      </div>
+      <Progress value={props.bar} class={barTint(props.bar, props.tint)} />
+      <p class="muted small truncate" title={props.detail}>{props.detail}</p>
+    </Card>
+  )
+}
 
 export default function Overview() {
   const { data: overview, error } = useResource<OverviewData>('/overview', 5000)
@@ -26,44 +47,58 @@ export default function Overview() {
     <>
       <LoadError message={error()} />
 
-      <Show when={overview()} fallback={<Skeleton height="28px" width="18rem" />}>
+      <Show when={overview()} fallback={<Skeleton height="40px" width="20rem" />}>
         {(o) => (
-          <div class="row wrap" style={{ gap: '4px 12px', 'align-items': 'baseline' }}>
-            <h2 class="title">{o().host.name}</h2>
-            <p class="muted">{o().host.os} · Linux {o().host.kernel} · up {duration(o().host.uptime)}</p>
+          <div class="row" style={{ gap: '12px' }}>
+            <span class="chip t-teal" style={{ width: '40px', height: '40px' }}><Server /></span>
+            <div class="grow">
+              <h2 class="title truncate">{o().host.name}</h2>
+              <p class="muted small">{o().host.os} · Linux {o().host.kernel} · {o().host.arch} · up {duration(o().host.uptime)}</p>
+            </div>
           </div>
         )}
       </Show>
 
       <div class="grid grid-4">
-        <Show when={overview()} fallback={<For each={[1, 2, 3, 4]}>{() => <Skeleton height="144px" />}</For>}>
+        <Show when={overview()} fallback={<For each={[1, 2, 3, 4]}>{() => <Skeleton height="120px" />}</For>}>
           {(o) => (
             <>
-              <Card>
-                <CardHeader big description="Memory" title={percent(o().memory.percent)} />
-                <CardContent class="col">
-                  <Progress value={o().memory.percent} />
-                  <p class="muted small">{bytes(o().memory.used)} of {bytes(o().memory.total)} used</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader big description="Swap" title={o().memory.swapTotal ? percent(o().memory.swapPercent) : 'Off'} />
-                <CardContent class="col">
-                  <Progress value={o().memory.swapPercent} />
-                  <p class="muted small">
-                    {o().memory.swapTotal ? `${bytes(o().memory.swapUsed)} of ${bytes(o().memory.swapTotal)} used` : 'No swap space configured'}
-                  </p>
-                </CardContent>
-              </Card>
+              <Stat
+                icon={<Cpu />}
+                tint="t-blue"
+                label="Processor"
+                value={percent(o().cpu.percent)}
+                bar={o().cpu.percent}
+                detail={`Load ${o().cpu.load.map((n) => n.toFixed(2)).join(' · ')} on ${o().cpu.cores} ${o().cpu.cores === 1 ? 'core' : 'cores'}`}
+                title={o().cpu.model}
+              />
+              <Stat
+                icon={<MemoryStick />}
+                tint="t-violet"
+                label="Memory"
+                value={percent(o().memory.percent)}
+                bar={o().memory.percent}
+                detail={`${bytes(o().memory.used)} of ${bytes(o().memory.total)} used`}
+              />
+              <Stat
+                icon={<ArrowLeftRight />}
+                tint="t-pink"
+                label="Swap"
+                value={o().memory.swapTotal ? percent(o().memory.swapPercent) : 'Off'}
+                bar={o().memory.swapPercent}
+                detail={o().memory.swapTotal ? `${bytes(o().memory.swapUsed)} of ${bytes(o().memory.swapTotal)} used` : 'No swap space configured'}
+              />
               <For each={o().filesystems}>
-                {(fs) => (
-                  <Card>
-                    <CardHeader big description={`Disk ${fs.mount}`} title={percent(fs.percent)} />
-                    <CardContent class="col">
-                      <Progress value={fs.percent} />
-                      <p class="muted small">{bytes(fs.available)} free of {bytes(fs.size)}</p>
-                    </CardContent>
-                  </Card>
+                {(fs, i) => (
+                  <Stat
+                    icon={<HardDrive />}
+                    tint={DISK_TINTS[i() % DISK_TINTS.length]!}
+                    label={`Disk ${fs.mount}`}
+                    value={percent(fs.percent)}
+                    bar={fs.percent}
+                    detail={`${bytes(fs.available)} free of ${bytes(fs.size)}`}
+                    title={`${fs.source} (${fs.type})`}
+                  />
                 )}
               </For>
             </>
@@ -93,9 +128,9 @@ export default function Overview() {
                   <For each={h().checks}>
                     {(check) => (
                       <li class="row" style={{ gap: '12px', padding: '10px 0' }}>
-                        <Switch fallback={<CircleCheck class="muted" size={16} />}>
-                          <Match when={check.status === 'critical'}><CircleX class="danger" size={16} /></Match>
-                          <Match when={check.status === 'warning'}><TriangleAlert size={16} /></Match>
+                        <Switch fallback={<span class="chip sm round t-green"><CircleCheck /></span>}>
+                          <Match when={check.status === 'critical'}><span class="chip sm round t-red"><CircleX /></span></Match>
+                          <Match when={check.status === 'warning'}><span class="chip sm round t-amber"><TriangleAlert /></span></Match>
                         </Switch>
                         <div class="grow">
                           <p class="medium">{check.title}</p>

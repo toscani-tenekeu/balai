@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+A new layout, in the style of Classeur.
+
+- Navigation moves to a sidebar on the left, with a coloured icon for each page. It folds
+  down to icons (the button at the top left, or Ctrl+B) and opens as a drawer on phones.
+  The page you are on shows with a plain background.
+- The overview shows processor, memory, swap and each disk as coloured cards, with a new
+  processor card (use and load). Bars turn orange from 80% and red from 90%.
+- Health checks, status labels, cleanup items and found files use colour: green for fine,
+  amber for attention, red for problems, and a coloured icon for each kind of file.
+- The Archivo and Martian Mono fonts and the colours of Classeur.
+- Settings has a link to Balai's GitHub repository.
+
 ## 1.0.0
 
 Balai is now one program written in Rust, with its interface in SolidJS built into it.

@@ -1,12 +1,15 @@
 import { Download, RefreshCw, TriangleAlert } from 'lucide-solid'
 import { createSignal, For, Show } from 'solid-js'
 import { api, messageOf, post } from '../api'
+import { GithubIcon } from '../components/GithubIcon'
 import { Alert, Button, Card, CardContent, CardFooter, CardHeader, LoadError, Skeleton, Spinner, Switch } from '../components/ui'
 import { ago } from '../format'
 import { useResource } from '../resource'
 import { setUpdateAvailable } from '../session'
 import { toast } from '../toast'
 import type { ActionResult, UpdateState } from '../types'
+
+const REPO = 'https://github.com/toscani-tenekeu/balai'
 
 export default function Settings() {
   const { data: update, setData: setUpdate, error } = useResource<UpdateState>('/update')
@@ -95,6 +98,12 @@ export default function Settings() {
       <Card>
         <CardHeader
           title="Updates"
+          action={
+            <a class="btn outline sm" href={REPO} target="_blank" rel="noopener noreferrer" title="Balai on GitHub">
+              <GithubIcon />
+              GitHub
+            </a>
+          }
           description={
             <Show when={update()}>
               {(u) => <>Version {u().version}{u().commit ? ` (${u().commit})` : ''}. Last checked {ago(u().checkedAt)}.</>}
