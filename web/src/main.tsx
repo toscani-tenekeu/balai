@@ -5,6 +5,7 @@ import { whenSignedOut } from './api'
 import { ConnectionNotice } from './components/ConnectionNotice'
 import { Layout } from './components/Layout'
 import { Toaster } from './components/Toaster'
+import { pageNames } from './pages'
 import { loadSession, setSignedIn, signedIn } from './session'
 import './style.css'
 
@@ -16,10 +17,6 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Login = lazy(() => import('./pages/Login'))
 const Setup = lazy(() => import('./pages/Setup'))
 
-const names: Record<string, string> = {
-  '/': 'Overview', '/packages': 'Packages', '/files': 'Files', '/cleanup': 'Cleanup',
-  '/settings': 'Settings', '/login': 'Sign in', '/setup': 'Setup',
-}
 
 const chunkLoadError = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk .* failed/i
 const chunkReloadKey = 'balai:chunk-reload-at'
@@ -44,7 +41,7 @@ function Root(props: RouteSectionProps) {
   const loc = useLocation()
   const navigate = useNavigate()
   createEffect(() => {
-    const name = names[loc.pathname]
+    const name = pageNames[loc.pathname]
     document.title = name ? `${name} · Balai` : 'Balai'
   })
   whenSignedOut(() => {

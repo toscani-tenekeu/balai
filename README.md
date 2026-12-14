@@ -34,7 +34,7 @@ On [KmerHosting](https://kmerhosting.com) LXC hosting, Balai can be preinstalled
 
 ## Features
 
-Balai has three sections, in tabs along the top.
+Balai has three sections, in the sidebar on the left.
 
 | Section | What you get |
 | --- | --- |
@@ -43,7 +43,7 @@ Balai has three sections, in tabs along the top.
 | **Storage** | **Files**: find files by extension, size or age anywhere, such as every `.zip` or everything over 250 MB, and see whether each one is used: live on a website (with its address, the pages that link to it and how often it was requested), in an old release, in a project and its git state, a copy of a live file, open in a program, or not used anywhere. **Cleanup**: the package cache, unused packages and old kernels, the journal, old logs, temporary files, crash reports, snap revisions, Docker leftovers, old website releases, developer caches and more, each showing what it frees, with an optional weekly run. |
 
 <div align="center">
-<img src="docs/cleanup.png" alt="Balai Storage, Cleanup: what can be removed and how much it frees" width="900">
+<img src="docs/cleanup.png" alt="Balai Cleanup: what can be removed and how much it frees" width="900">
 </div>
 
 Actions sit right on each row, and every action that changes the server asks for

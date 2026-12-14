@@ -5,7 +5,7 @@ import { Portal } from 'solid-js/web'
 
 type ButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'default' | 'outline' | 'ghost' | 'destructive' | 'link'
-  size?: 'default' | 'sm' | 'xs' | 'icon' | 'icon-xs'
+  size?: 'default' | 'sm' | 'xs' | 'icon' | 'icon-sm' | 'icon-xs'
 }
 
 export function Button(props: ButtonProps) {
@@ -48,11 +48,16 @@ export const CardFooter = (props: ParentProps<{ class?: string }>) => <div class
 
 export type Tone = 'good' | 'bad' | 'warn' | 'idle'
 
-/** A small label; its look follows how good or bad the news is. */
+/** A small label; its colour follows how good or bad the news is: green, amber, red or plain. */
 export function Badge(props: ParentProps<{ tone?: Tone; variant?: 'secondary' | 'outline' | 'destructive'; title?: string; class?: string }>) {
-  const variant = () =>
-    props.variant ?? (props.tone === 'bad' ? 'destructive' : props.tone === 'good' ? 'secondary' : 'outline')
-  return <span class={`badge ${variant()} ${props.class ?? ''}`} title={props.title}>{props.children}</span>
+  const look = () => {
+    if (props.variant) return props.variant
+    if (props.tone === 'bad') return 'destructive'
+    if (props.tone === 'good') return 'tint t-green'
+    if (props.tone === 'warn') return 'tint t-amber'
+    return 'outline'
+  }
+  return <span class={`badge ${look()} ${props.class ?? ''}`} title={props.title}>{props.children}</span>
 }
 
 export function Alert(props: ParentProps<{ icon?: JSX.Element; title?: JSX.Element; destructive?: boolean }>) {
@@ -77,8 +82,9 @@ export function LoadError(props: { message: string }) {
   )
 }
 
-export const Progress = (props: { value: number }) => (
-  <div class="progress" role="progressbar" aria-valuenow={Math.round(props.value)} aria-valuemin={0} aria-valuemax={100}>
+/** A bar from 0 to 100. Give it a tint class (t-blue…) to colour it. */
+export const Progress = (props: { value: number; class?: string }) => (
+  <div class={`progress ${props.class ?? ''}`} role="progressbar" aria-valuenow={Math.round(props.value)} aria-valuemin={0} aria-valuemax={100}>
     <div style={{ width: `${Math.max(0, Math.min(100, props.value || 0))}%` }} />
   </div>
 )
